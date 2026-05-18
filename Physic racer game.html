@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Physics Racer | On the Move</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#0a0a1a;color:#fff;height:100vh;overflow:hidden;user-select:none;}
+.screen{display:none;width:100vw;height:100vh;position:absolute;top:0;left:0;}
+.screen.active{display:flex;flex-direction:column;align-items:center;justify-content:center;animation:fadeIn .3s ease-out;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+
+/* HOME */
+#screen-home{background:radial-gradient(ellipse at center,#1a1a3e 0%,#0a0a1a 70%);}
+.home-content{display:flex;flex-direction:column;align-items:center;z-index:10;padding:20px;}
+.game-title{font-size:4em;font-weight:900;letter-spacing:-2px;background:linear-gradient(135deg,#ff6b35 0%,#ffd700 50%,#ff6b35 100%);background-size:200%;-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;animation:shimmer 3s linear infinite;}
+@keyframes shimmer{0%{background-position:-200% center}100%{background-position:200% center}}
+.game-sub{font-size:.95em;color:#666;letter-spacing:4px;text-transform:uppercase;margin-bottom:36px;}
+.home-btns{display:flex;flex-direction:column;align-items:center;gap:12px;}
+.home-road{position:absolute;bottom:0;width:100%;height:88px;background:#1e1e1e;border-top:3px solid #333;overflow:hidden;}
+.home-dashes{position:absolute;top:50%;left:0;width:300%;height:4px;margin-top:-2px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.45) 0,rgba(255,255,255,.45) 40px,transparent 40px,transparent 80px);animation:rd .7s linear infinite;}
+@keyframes rd{from{transform:translateX(0)}to{transform:translateX(-80px)}}
+.home-car{position:absolute;top:50%;transform:translateY(-65%) scaleX(-1);font-size:34px;animation:hcar 4.5s linear infinite;filter:drop-shadow(0 3px 6px rgba(0,0,0,.6));}
+@keyframes hcar{0%{left:-60px}100%{left:calc(100% + 60px)}}
+
+/* BUTTONS */
+.btn{padding:13px 42px;font-size:1.02em;border:none;border-radius:50px;cursor:pointer;font-weight:700;letter-spacing:1px;text-transform:uppercase;transition:all .2s;}
+.btn:hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,.4);}
+.btn:active{transform:translateY(0);}
+.btn-orange{background:linear-gradient(135deg,#ff6b35,#e55722);color:#fff;}
+.btn-teal{background:linear-gradient(135deg,#4ecdc4,#2eb8b0);color:#fff;}
+.btn-purple{background:linear-gradient(135deg,#a29bfe,#6c5ce7);color:#fff;}
+.btn-ghost{background:transparent;color:#fff;border:2px solid rgba(255,255,255,.25);}
+.btn-ghost:hover{border-color:#fff;background:rgba(255,255,255,.06);}
+.btn-sm{padding:8px 22px;font-size:.82em;}
+
+/* SETUP */
+.screen-scroll{overflow-y:auto;justify-content:flex-start;padding:20px 0;}
+.setup-box{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:22px;padding:30px;width:90%;max-width:680px;margin:auto;}
+.setup-heading{font-size:1.5em;font-weight:700;margin-bottom:6px;}
+.setup-desc{color:#666;font-size:.86em;margin-bottom:22px;}
+.section-lbl{font-size:.7em;text-transform:uppercase;letter-spacing:1px;color:#777;margin-bottom:10px;font-weight:700;}
+.ifield{margin-bottom:16px;}
+.ifield label{display:block;font-size:.7em;text-transform:uppercase;letter-spacing:1px;color:#777;margin-bottom:7px;}
+.ifield input{width:100%;background:rgba(255,255,255,.07);border:1.5px solid rgba(255,255,255,.13);border-radius:11px;padding:11px 15px;color:#fff;font-size:.95em;outline:none;}
+.ifield input:focus{border-color:#ff6b35;}
+.ifield input::placeholder{color:#3a3a4a;}
+.setup-footer{display:flex;justify-content:space-between;align-items:center;margin-top:4px;}
+
+/* 3×3 LEVEL GRID */
+.lv-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:20px;}
+.lv-card{background:rgba(255,255,255,.04);border:2px solid rgba(255,255,255,.1);border-radius:12px;padding:12px 8px;cursor:pointer;text-align:center;transition:all .2s;position:relative;}
+.lv-card:hover:not(.locked){border-color:rgba(255,255,255,.3);background:rgba(255,255,255,.07);}
+.lv-card.sel{border-color:#ff6b35;background:rgba(255,107,53,.15);}
+.lv-card.locked{opacity:.3;cursor:not-allowed;}
+.lv-emoji{font-size:1.6em;margin-bottom:2px;}
+.lv-num-small{font-size:.65em;color:#999;font-weight:700;margin-bottom:2px;letter-spacing:1px;}
+.lv-card.sel .lv-num-small{color:#ff6b35;}
+.lv-name{font-size:.78em;font-weight:700;line-height:1.2;}
+.lv-slo{font-size:.62em;color:#4ecdc4;margin-top:3px;}
+.lv-lock{position:absolute;top:5px;right:7px;font-size:.7em;}
+
+/* MP JOIN */
+.mp-or{display:flex;align-items:center;gap:14px;margin:18px 0;color:#444;font-size:.85em;}
+.mp-or::before,.mp-or::after{content:'';flex:1;height:1px;background:#333;}
+.mp-join-row{display:flex;gap:10px;align-items:flex-end;}
+.mp-join-row .ifield{flex:1;margin-bottom:0;}
+.code-input{text-transform:uppercase;letter-spacing:4px;font-size:1.3em;font-weight:700;text-align:center;}
+.error-box{background:rgba(255,71,87,.15);border:1px solid rgba(255,71,87,.3);color:#ff4757;border-radius:10px;padding:10px 14px;font-size:.85em;margin-top:12px;display:none;}
+
+/* LOBBY */
+#screen-mp-lobby{background:radial-gradient(ellipse at center,#1a2a3e 0%,#0a0a1a 70%);overflow-y:auto;padding:20px 0;}
+.lobby-box{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);border-radius:22px;padding:28px;width:90%;max-width:680px;margin:auto;}
+.rcd-label{font-size:.72em;text-transform:uppercase;letter-spacing:2px;color:#777;margin-bottom:8px;text-align:center;}
+.rcd-code{font-size:3.2em;font-weight:900;letter-spacing:8px;color:#ffd700;text-shadow:0 0 20px rgba(255,215,0,.3);background:rgba(255,215,0,.06);border:2px solid rgba(255,215,0,.2);border-radius:16px;padding:8px 24px;display:block;text-align:center;margin-bottom:6px;}
+.rcd-hint{font-size:.74em;color:#555;text-align:center;margin-bottom:16px;}
+.lobby-players{display:flex;flex-direction:column;gap:6px;min-height:60px;margin-bottom:18px;}
+.lobby-player{display:flex;align-items:center;gap:12px;padding:9px 14px;background:rgba(255,255,255,.05);border-radius:10px;border:1px solid rgba(255,255,255,.07);animation:pIn .3s ease-out;}
+@keyframes pIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:translateX(0)}}
+.lp-car{font-size:1.4em;display:inline-block;transform:scaleX(-1);}
+.lp-name{flex:1;font-weight:600;}
+.lp-badge{font-size:.66em;padding:2px 8px;border-radius:10px;background:rgba(255,107,53,.2);color:#ff6b35;font-weight:700;}
+.waiting-msg{text-align:center;color:#555;font-size:.88em;padding:10px;}
+
+/* GAME */
+#screen-game{background:#0e0e1f;justify-content:flex-start;overflow:hidden;}
+.topbar{width:100%;padding:8px 18px;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.06);flex-shrink:0;}
+.topbar-left{display:flex;align-items:center;gap:7px;flex-wrap:wrap;}
+.lv-pill{background:#ff6b35;padding:3px 11px;border-radius:20px;font-size:.72em;font-weight:700;text-transform:uppercase;letter-spacing:1px;}
+.room-pill{background:rgba(255,215,0,.15);color:#ffd700;border:1px solid rgba(255,215,0,.25);padding:3px 11px;border-radius:20px;font-size:.72em;font-weight:700;letter-spacing:2px;}
+.race-pill{background:rgba(78,205,196,.12);color:#4ecdc4;border:1px solid rgba(78,205,196,.2);padding:3px 11px;border-radius:20px;font-size:.72em;font-weight:600;}
+.q-counter{font-size:.78em;color:#555;}
+.timer{font-size:1.2em;font-weight:700;color:#ff6b35;min-width:50px;text-align:right;}
+
+/* TRACKS */
+.race-area{width:100%;padding:10px 18px;background:rgba(0,0,0,.22);flex-shrink:0;}
+.p-row{display:flex;align-items:center;gap:9px;margin-bottom:5px;}
+.p-tag{font-size:.74em;font-weight:700;min-width:88px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.track-bar{flex:1;background:#1c1c2e;border-radius:7px;position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.05);}
+.t-dashes{position:absolute;top:50%;transform:translateY(-50%);left:0;width:300%;height:2px;background:repeating-linear-gradient(90deg,rgba(255,255,255,.18) 0,rgba(255,255,255,.18) 16px,transparent 16px,transparent 32px);animation:tdash .5s linear infinite;}
+@keyframes tdash{from{transform:translateY(-50%) translateX(0)}to{transform:translateY(-50%) translateX(-32px)}}
+.t-finish{position:absolute;right:0;top:0;width:14px;height:100%;background:repeating-linear-gradient(135deg,#fff 0,#fff 3px,#000 3px,#000 6px);z-index:2;}
+.t-start{position:absolute;left:0;top:0;width:3px;height:100%;background:rgba(255,107,53,.5);z-index:2;}
+
+.car-el{position:absolute;top:50%;transform:translateY(-50%) scaleX(-1);z-index:5;transition:left .5s cubic-bezier(.22,.61,.36,1);filter:drop-shadow(0 2px 4px rgba(0,0,0,.7));}
+.car-el.bounce{animation:cbounce .28s ease-out;}
+@keyframes cbounce{0%,100%{transform:translateY(-50%) scaleX(-1);}50%{transform:translateY(-80%) scaleX(-1);}}
+
+.trail{position:absolute;left:3px;top:50%;transform:translateY(-50%);height:2px;z-index:3;transition:width .5s;opacity:.6;}
+.score-tag{font-size:.7em;color:#666;min-width:40px;text-align:right;}
+
+/* MY PROGRESS (multi) */
+.my-progress{width:100%;padding:5px 18px 3px;background:rgba(0,0,0,.15);flex-shrink:0;display:none;}
+.mp-bar-label{font-size:.7em;color:#666;margin-bottom:4px;}
+.mp-bar-wrap{height:5px;background:rgba(255,255,255,.08);border-radius:5px;overflow:hidden;}
+.mp-bar-fill{height:100%;border-radius:5px;transition:width .4s;}
+
+/* QUESTION */
+.q-area{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 18px 6px;width:100%;overflow:hidden;}
+.slo-tag{font-size:.68em;background:rgba(78,205,196,.12);color:#4ecdc4;border:1px solid rgba(78,205,196,.25);padding:3px 12px;border-radius:20px;margin-bottom:8px;}
+.q-box{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:14px 20px;font-size:1.08em;line-height:1.55;text-align:center;max-width:700px;width:100%;margin-bottom:14px;}
+.ans-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:700px;}
+.ans-btn{padding:10px 13px;background:rgba(255,255,255,.04);border:1.5px solid rgba(255,255,255,.11);border-radius:10px;color:#fff;font-size:.88em;cursor:pointer;text-align:left;transition:all .17s;width:100%;display:flex;align-items:center;gap:9px;}
+.ans-btn:hover:not(:disabled){background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.28);transform:translateX(2px);}
+.ans-btn:disabled{cursor:default;}
+.ans-btn.correct{background:rgba(46,213,115,.2);border-color:#2ed573;color:#2ed573;}
+.ans-btn.wrong{background:rgba(255,71,87,.2);border-color:#ff4757;color:#ff4757;}
+.ans-letter{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.12);font-size:.75em;font-weight:700;flex-shrink:0;}
+.ans-btn.correct .ans-letter{background:rgba(46,213,115,.3);}
+.ans-btn.wrong .ans-letter{background:rgba(255,71,87,.3);}
+.ans-text{flex:1;line-height:1.3;}
+
+#fb{position:fixed;top:44%;left:50%;transform:translate(-50%,-50%);font-size:2.2em;font-weight:900;pointer-events:none;opacity:0;z-index:200;text-align:center;}
+#fb.good{animation:fbpop .85s ease-out forwards;color:#2ed573;text-shadow:0 0 25px rgba(46,213,115,.55);}
+#fb.bad{animation:fbpop .85s ease-out forwards;color:#ff4757;text-shadow:0 0 25px rgba(255,71,87,.55);}
+@keyframes fbpop{0%{opacity:0;transform:translate(-50%,-50%) scale(.4)}25%{opacity:1;transform:translate(-50%,-80%) scale(1.25)}100%{opacity:0;transform:translate(-50%,-115%) scale(1)}}
+
+/* RESULTS */
+#screen-results{background:radial-gradient(ellipse at center,#1a1a3e 0%,#0a0a1a 70%);overflow-y:auto;justify-content:flex-start;padding:20px 0;}
+.confetti-canvas{position:fixed;top:0;left:0;width:100vw;height:100vh;pointer-events:none;z-index:1;}
+.results-inner{display:flex;flex-direction:column;align-items:center;z-index:10;padding:22px;text-align:center;width:100%;max-width:580px;margin:auto;}
+.trophy{font-size:4.5em;animation:tspin 1.4s ease-in-out infinite alternate;margin-bottom:10px;}
+@keyframes tspin{from{transform:rotate(-7deg) scale(1)}to{transform:rotate(7deg) scale(1.1)}}
+.r-label{font-size:.88em;text-transform:uppercase;letter-spacing:3px;color:#777;margin-bottom:4px;}
+.r-name{font-size:2.4em;font-weight:900;color:#ffd700;text-shadow:0 0 28px rgba(255,215,0,.45);margin-bottom:4px;}
+.r-msg{font-size:.88em;color:#777;margin-bottom:18px;}
+.leaderboard{width:100%;max-width:460px;margin-bottom:18px;}
+.lb-row{display:flex;align-items:center;gap:12px;padding:10px 16px;border-radius:12px;margin-bottom:6px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);}
+.lb-row.r1{background:rgba(255,215,0,.12);border-color:rgba(255,215,0,.3);}
+.lb-row.r2{background:rgba(192,192,192,.1);border-color:rgba(192,192,192,.25);}
+.lb-row.r3{background:rgba(205,127,50,.1);border-color:rgba(205,127,50,.25);}
+.lb-medal{font-size:1.4em;min-width:32px;text-align:center;}
+.lb-car{font-size:1.2em;min-width:26px;display:inline-block;transform:scaleX(-1);}
+.lb-name{flex:1;font-weight:700;text-align:left;}
+.lb-score{font-size:1.4em;font-weight:900;}
+.lb-pct{font-size:.68em;color:#555;margin-top:1px;}
+.unlock-msg{background:rgba(255,215,0,.1);border:1px solid rgba(255,215,0,.3);border-radius:11px;padding:11px 18px;color:#ffd700;font-size:.88em;margin-bottom:14px;display:none;}
+.r-btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+
+@media(max-width:600px){
+  .game-title{font-size:2.7em;}
+  .q-box{font-size:.95em;}
+  .ans-grid{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body>
+
+<!-- HOME -->
+<div id="screen-home" class="screen active">
+  <div class="home-content">
+    <div class="game-title">&#9889; Physics Racer</div>
+    <div class="game-sub">On the Move &mdash; SLO Challenge</div>
+    <div class="home-btns">
+      <button class="btn btn-orange" onclick="show('screen-solo-setup')">&#127950;&nbsp; Solo Race</button>
+      <button class="btn btn-purple" id="btn-multi" onclick="goMulti()">&#127760;&nbsp; Online Multiplayer</button>
+    </div>
+  </div>
+  <div class="home-road">
+    <div class="home-dashes"></div>
+    <div class="home-car" style="animation-delay:0s;top:24%">&#127950;</div>
+    <div class="home-car" style="animation-delay:1.6s;top:55%">&#128663;</div>
+    <div class="home-car" style="animation-delay:3.1s;top:38%">&#128665;</div>
+  </div>
+</div>
+
+<!-- SOLO SETUP -->
+<div id="screen-solo-setup" class="screen screen-scroll">
+  <div class="setup-box">
+    <div class="setup-heading">&#127950; Solo Race</div>
+    <div class="setup-desc">Answer correctly to drive your car forward. Score 70%+ on a level to unlock the next one!</div>
+    <div class="ifield">
+      <label>Your Name</label>
+      <input type="text" id="solo-name" placeholder="Enter your name" maxlength="18">
+    </div>
+    <div class="section-lbl">Select Level &mdash; covers all 15 SLOs</div>
+    <div class="lv-grid" id="solo-lv-grid"></div>
+    <div class="setup-footer">
+      <button class="btn btn-ghost btn-sm" onclick="show('screen-home')">&#8592; Back</button>
+      <button class="btn btn-orange" onclick="startSolo()">Start Race! &#127937;</button>
+    </div>
+  </div>
+</div>
+
+<!-- MP JOIN -->
+<div id="screen-mp-join" class="screen screen-scroll">
+  <div class="setup-box">
+    <div class="setup-heading">&#127760; Online Multiplayer</div>
+    <div class="setup-desc">Enter your name, then create a room or join a friend's room with their code.</div>
+    <div class="ifield">
+      <label>Your Name</label>
+      <input type="text" id="mp-name" placeholder="Enter your name" maxlength="18">
+    </div>
+    <button class="btn btn-purple" style="width:100%;margin-bottom:4px" onclick="createRoom()">&#10133; Create a Room (Host)</button>
+    <div class="mp-or">or join with a code</div>
+    <div class="mp-join-row">
+      <div class="ifield">
+        <label>Room Code</label>
+        <input type="text" id="mp-code" class="code-input" placeholder="XXXX" maxlength="4">
+      </div>
+      <button class="btn btn-teal btn-sm" style="margin-bottom:16px" onclick="joinRoom()">Join &#8594;</button>
+    </div>
+    <div class="error-box" id="mp-error"></div>
+    <div class="setup-footer" style="margin-top:16px">
+      <button class="btn btn-ghost btn-sm" onclick="show('screen-home')">&#8592; Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- LOBBY -->
+<div id="screen-mp-lobby" class="screen">
+  <div class="lobby-box">
+    <div class="rcd-label">Room Code &mdash; share this with your class</div>
+    <div class="rcd-code" id="lobby-code">????</div>
+    <div class="rcd-hint">Students open the server URL, enter their name, and type this code.</div>
+    <div class="section-lbl">Players Joined</div>
+    <div class="lobby-players" id="lobby-players"></div>
+    <div id="host-controls" style="display:none">
+      <div class="section-lbl">Select Level</div>
+      <div class="lv-grid" id="lobby-lv-grid"></div>
+      <button class="btn btn-orange" style="width:100%" onclick="startMultiGame()">Start Race! &#127937;</button>
+    </div>
+    <div id="guest-waiting" style="display:none">
+      <div class="waiting-msg">&#9203; Waiting for the host to start...</div>
+    </div>
+    <div style="margin-top:14px;text-align:center">
+      <button class="btn btn-ghost btn-sm" onclick="leaveRoom()">Leave Room</button>
+    </div>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="screen-game" class="screen">
+  <div class="topbar">
+    <div class="topbar-left">
+      <span class="lv-pill" id="g-lv">Level 1</span>
+      <span class="room-pill" id="g-room" style="display:none"></span>
+      <span class="race-pill" id="g-race-info" style="display:none">First to 10 correct wins!</span>
+      <span class="q-counter" id="g-qc"></span>
+    </div>
+    <div class="timer" id="g-timer">&#9203; 15</div>
+  </div>
+  <div class="race-area" id="race-area"></div>
+  <div class="my-progress" id="my-progress">
+    <div class="mp-bar-label" id="mp-bar-label">Your progress: 0 / 10 correct</div>
+    <div class="mp-bar-wrap"><div class="mp-bar-fill" id="mp-bar-fill" style="width:0%"></div></div>
+  </div>
+  <div class="q-area">
+    <div class="slo-tag" id="g-slo">SLO #1</div>
+    <div class="q-box" id="g-q">Loading...</div>
+    <div class="ans-grid" id="ans-grid">
+      <button class="ans-btn" id="a0" onclick="answer(0)"><span class="ans-letter">A</span><span class="ans-text"></span></button>
+      <button class="ans-btn" id="a1" onclick="answer(1)"><span class="ans-letter">B</span><span class="ans-text"></span></button>
+      <button class="ans-btn" id="a2" onclick="answer(2)"><span class="ans-letter">C</span><span class="ans-text"></span></button>
+      <button class="ans-btn" id="a3" onclick="answer(3)"><span class="ans-letter">D</span><span class="ans-text"></span></button>
+    </div>
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div id="screen-results" class="screen">
+  <canvas class="confetti-canvas" id="cc"></canvas>
+  <div class="results-inner">
+    <div class="trophy" id="r-trophy">&#127942;</div>
+    <div class="r-label" id="r-label">Race Complete!</div>
+    <div class="r-name" id="r-name">Player</div>
+    <div class="r-msg" id="r-msg"></div>
+    <div class="leaderboard" id="leaderboard"></div>
+    <div class="unlock-msg" id="unlock-msg"></div>
+    <div class="r-btns" id="r-btns"></div>
+  </div>
+</div>
+
+<div id="fb"></div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script>
+// ══ LEVEL METADATA ════════════════════════════════════════════════════════
+const LEVELS = [
+  {n:1, name:"Definitions",   slo:"SLO #1",      emoji:"📏"},
+  {n:2, name:"v = d/t",       slo:"SLO #2",      emoji:"🧮"},
+  {n:3, name:"Real World",    slo:"SLO #3",      emoji:"🏃"},
+  {n:4, name:"D-T Graphs",    slo:"SLO #4-5",    emoji:"📈"},
+  {n:5, name:"Acceleration",  slo:"SLO #6",      emoji:"🚀"},
+  {n:6, name:"S-T Graphs",    slo:"SLO #7-8",    emoji:"📊"},
+  {n:7, name:"Forces",        slo:"SLO #9-11",   emoji:"💪"},
+  {n:8, name:"F = ma",        slo:"SLO #12",     emoji:"⚖️"},
+  {n:9, name:"Mass & Weight", slo:"SLO #13-15",  emoji:"🌍"}
+];
+
+const SLO_LBL = {
+  1:'SLO #1 — Definitions & Units',
+  2:'SLO #2 — Calculating with v = d/t',
+  3:'SLO #3 — Real-World Speed',
+  4:'SLO #4 — Distance-Time Graphs',
+  5:'SLO #5 — Interpreting D-T Graphs',
+  6:'SLO #6 — Acceleration (a = v/t)',
+  7:'SLO #7 — Speed-Time Graphs',
+  8:'SLO #8 — Interpreting S-T Graphs',
+  9:'SLO #9 — Forces (push/pull)',
+  10:'SLO #10 — Force Vectors',
+  11:'SLO #11 — Balanced/Unbalanced Forces',
+  12:'SLO #12 — F = ma',
+  13:'SLO #13 — Friction',
+  14:'SLO #14 — Mass & Weight',
+  15:'SLO #15 — Weight in Different Gravity'
+};
+
+const MEDALS = ['🥇','🥈','🥉','4️⃣','5️⃣','6️⃣'];
+const CARS   = ['🏎️','🚗','🚙','🚕','🏍️','🛵'];
+const COLORS = ['#ff6b35','#4ecdc4','#a29bfe','#ffd700','#fd79a8','#55efc4'];
+
+// ══ QUESTIONS (mirrors server.js so SOLO works standalone) ════════════════
+const Q = {
+  1:[
+    {t:"What are the standard units for speed?",o:["kilometres per hour (km/h)","metres per second (m/s)","seconds (s)","metres (m)"],c:1,s:1},
+    {t:"What are the standard units for distance?",o:["seconds (s)","m/s","metres (m)","km/h"],c:2,s:1},
+    {t:"What are the standard units for time?",o:["metres (m)","m/s","km/h","seconds (s)"],c:3,s:1},
+    {t:"In the formula v = d/t, what does 'v' represent?",o:["Volume","Distance","Time","Speed (velocity)"],c:3,s:1},
+    {t:"In the formula v = d/t, what does 'd' represent?",o:["Direction","Speed","Distance","Density"],c:2,s:1},
+    {t:"In the formula v = d/t, what does 't' represent?",o:["Speed","Total distance","Time","Temperature"],c:2,s:1},
+    {t:"Speed is calculated by...",o:["Multiplying distance by time","Adding distance and time","Subtracting time from distance","Dividing distance by time"],c:3,s:1},
+    {t:"Which of these is a measurement of speed?",o:["15 metres","15 seconds","15 newtons","15 m/s"],c:3,s:1},
+    {t:"An object that is NOT moving has a speed of...",o:["Unknown","10 m/s","1 m/s","0 m/s"],c:3,s:1},
+    {t:"The formula v = d/t is used to calculate what?",o:["Acceleration","Force","Weight","Speed"],c:3,s:1},
+    {t:"Which is the SI unit symbol for seconds?",o:["sec","S","s","ss"],c:2,s:1},
+    {t:"How fast something is moving is called its...",o:["Mass","Speed","Force","Length"],c:1,s:1},
+    {t:"Which quantity is measured in metres?",o:["Time","Speed","Distance","Force"],c:2,s:1},
+    {t:"The 'v' in v = d/t stands for velocity, which means...",o:["Voltage","Volume","Volcano","Speed in a direction"],c:3,s:1},
+    {t:"Which unit makes sense for the speed of a car?",o:["m only","s only","m/s","kg"],c:2,s:1},
+    {t:"Which is the correct unit for a track distance?",o:["metres","seconds","m/s","newtons"],c:0,s:1},
+    {t:"A stopwatch measures...",o:["distance","time","speed","weight"],c:1,s:1},
+    {t:"A measuring tape measures...",o:["time","speed","distance","force"],c:2,s:1}
+  ],
+  2:[
+    {t:"A car travels 100 m in 10 s. What is its speed?",o:["1 m/s","110 m/s","10 m/s","1000 m/s"],c:2,s:2},
+    {t:"A runner travels 200 m in 40 s. What is their speed?",o:["8 m/s","5 m/s","160 m/s","240 m/s"],c:1,s:2},
+    {t:"A cyclist rides at 6 m/s for 30 s. How far do they travel?",o:["5 m","36 m","360 m","180 m"],c:3,s:2},
+    {t:"A ball travels 50 m at 10 m/s. How long does it take?",o:["500 s","0.2 s","40 s","5 s"],c:3,s:2},
+    {t:"A train travels 500 m in 25 s. What is its speed?",o:["475 m/s","2 m/s","525 m/s","20 m/s"],c:3,s:2},
+    {t:"A swimmer moves at 2 m/s for 60 s. How far?",o:["30 m","58 m","62 m","120 m"],c:3,s:2},
+    {t:"A drone travels 300 m at 15 m/s. How long does it take?",o:["4500 s","285 s","20 s","315 s"],c:2,s:2},
+    {t:"A student walks 80 m in 40 s. What is their speed?",o:["0.5 m/s","120 m/s","3200 m/s","2 m/s"],c:3,s:2},
+    {t:"A car travels at 25 m/s for 12 s. How far does it go?",o:["2.08 m","37 m","13 m","300 m"],c:3,s:2},
+    {t:"A ball rolls 45 m at 9 m/s. How long does it take?",o:["405 s","36 s","5 s","54 s"],c:2,s:2},
+    {t:"To find speed, you do...",o:["d × t","d + t","d / t","d − t"],c:2,s:2},
+    {t:"To find distance (rearranging v = d/t), you do...",o:["v / t","v × t","v + t","v − t"],c:1,s:2},
+    {t:"To find time (rearranging v = d/t), you do...",o:["d × v","d + v","d / v","d − v"],c:2,s:2},
+    {t:"A car covers 60 m in 6 s. Its speed is...",o:["6 m/s","10 m/s","360 m/s","66 m/s"],c:1,s:2},
+    {t:"A horse runs at 12 m/s for 5 s. Distance?",o:["2.4 m","17 m","7 m","60 m"],c:3,s:2},
+    {t:"At 8 m/s, how long to cover 64 m?",o:["72 s","56 s","8 s","512 s"],c:2,s:2},
+    {t:"A car drives 250 m in 10 s. Speed?",o:["2.5 m/s","25 m/s","250 m/s","260 m/s"],c:1,s:2},
+    {t:"30 m at 10 m/s — how long?",o:["300 s","20 s","40 s","3 s"],c:3,s:2}
+  ],
+  3:[
+    {t:"A sprinter runs 100 m in 10 s. What is their average speed?",o:["90 m/s","1000 m/s","0.1 m/s","10 m/s"],c:3,s:3},
+    {t:"A car travels 2400 m in 2 minutes (120 s). Speed in m/s?",o:["1200 m/s","2 m/s","0.05 m/s","20 m/s"],c:3,s:3},
+    {t:"A cheetah runs at 30 m/s for 5 s. How far does it travel?",o:["6 m","35 m","25 m","150 m"],c:3,s:3},
+    {t:"A bus takes 3 minutes (180 s) to travel 900 m. Speed in m/s?",o:["3 m/s","300 m/s","0.2 m/s","5 m/s"],c:3,s:3},
+    {t:"A cyclist covers 1500 m at 10 m/s. How many seconds?",o:["15000 s","1490 s","1510 s","150 s"],c:3,s:3},
+    {t:"A swimmer finishes 200 m in 2 min 30 s (150 s). Avg speed?",o:["75 m/s","4 m/s","0.75 m/s","1.33 m/s"],c:3,s:3},
+    {t:"A toy car travels 3 m in 0.5 s. What is its speed?",o:["1.5 m/s","3.5 m/s","0.17 m/s","6 m/s"],c:3,s:3},
+    {t:"A bird flies at 20 m/s for 2.5 minutes (150 s). How far?",o:["8 m","172.5 m","300 m","3000 m"],c:3,s:3},
+    {t:"Runner A: 500 m in 50 s. Runner B: 400 m in 45 s. Faster?",o:["They are equal","Runner B","Cannot tell","Runner A"],c:3,s:3},
+    {t:"A skateboard rolls at 3 m/s. How far in 15 seconds?",o:["5 m","18 m","0.2 m","45 m"],c:3,s:3},
+    {t:"A jet flies 4000 m in 20 s. Speed?",o:["200 m/s","2 m/s","20 m/s","80 m/s"],c:0,s:3},
+    {t:"A snail moves 0.6 m in 60 s. Speed?",o:["10 m/s","36 m/s","0.01 m/s","0.6 m/s"],c:2,s:3},
+    {t:"A walker covers 1.2 km (1200 m) in 600 s. Speed in m/s?",o:["2 m/s","0.5 m/s","720 m/s","720000 m/s"],c:0,s:3},
+    {t:"A scooter at 5 m/s rides for 2 minutes (120 s). Distance?",o:["240 m","600 m","60 m","2.4 m"],c:1,s:3},
+    {t:"A car at 25 m/s — how long to travel 500 m?",o:["12500 s","525 s","20 s","2 s"],c:2,s:3},
+    {t:"A runner does 1500 m in 5 minutes (300 s). Average speed?",o:["3 m/s","5 m/s","0.2 m/s","7500 m/s"],c:1,s:3},
+    {t:"A train at 30 m/s — how far in 90 s?",o:["3 m","2700 m","120 m","0.33 m"],c:1,s:3}
+  ],
+  4:[
+    {t:"On a distance-time graph, a horizontal (flat) line means the object is...",o:["accelerating","slowing down","stationary (not moving)","speeding up"],c:2,s:4},
+    {t:"On a distance-time graph, a straight diagonal line going up means...",o:["the object is stopped","the object moves at constant speed","the object is accelerating","the object is going backwards"],c:1,s:4},
+    {t:"What does the gradient (slope) of a distance-time graph represent?",o:["acceleration","force","time","speed"],c:3,s:4},
+    {t:"What is plotted on the y-axis of a distance-time graph?",o:["speed","time","distance","force"],c:2,s:4},
+    {t:"What is plotted on the x-axis of a distance-time graph?",o:["distance","time","speed","mass"],c:1,s:4},
+    {t:"A curve on a d-t graph that gets steeper shows...",o:["constant speed","deceleration","the object is stationary","acceleration"],c:3,s:4},
+    {t:"A curve on a d-t graph that gets less steep shows...",o:["acceleration","constant speed","deceleration","reversing"],c:2,s:4},
+    {t:"On a d-t graph, the steeper the line, the...",o:["slower the object","faster the object","heavier the object","further away"],c:1,s:4},
+    {t:"Object A's d-t line is steeper than Object B's. Object A is...",o:["heavier","slower","faster","at rest"],c:2,s:4},
+    {t:"Why do we draw a line of best fit on a graph?",o:["to make it look pretty","to show the overall trend in the data","to hide bad data","to fill in the page"],c:1,s:4},
+    {t:"A flat line at distance = 5 m on a d-t graph means the object is...",o:["5 m away and stationary","moving at 5 m/s","accelerating","at the start"],c:0,s:4},
+    {t:"To find the speed from a distance-time graph, calculate the...",o:["area under the line","gradient (slope) of the line","y-intercept","total time"],c:1,s:4},
+    {t:"A d-t graph shows distance increasing slowly, then fast. The object is...",o:["decelerating","staying still","accelerating","stopped"],c:2,s:4},
+    {t:"A horizontal line at distance = 0 means the object is...",o:["at the start, not moving","moving fast","accelerating","at the finish line"],c:0,s:4},
+    {t:"On a d-t graph, a line going DOWN means the object is...",o:["speeding up","stationary","moving back towards the start","not moving"],c:2,s:4},
+    {t:"Two cars: line A is steep, line B is shallow. A is _____ than B.",o:["slower","faster","stopped","heavier"],c:1,s:4}
+  ],
+  5:[
+    {t:"What is the formula for acceleration (from rest)?",o:["a = v × t","a = v + t","a = v − t","a = v / t"],c:3,s:6},
+    {t:"What are the units for acceleration?",o:["m/s","m","s","m/s²"],c:3,s:6},
+    {t:"Acceleration measures how quickly...",o:["mass changes","speed changes","force changes","distance changes"],c:1,s:6},
+    {t:"A car speeds up from 0 to 20 m/s in 5 s. Acceleration?",o:["100 m/s²","0.25 m/s²","4 m/s²","25 m/s²"],c:2,s:6},
+    {t:"A bike speeds up from 0 to 8 m/s in 4 s. Acceleration?",o:["32 m/s²","0.5 m/s²","2 m/s²","12 m/s²"],c:2,s:6},
+    {t:"An object reaches 12 m/s after 3 s from rest. Acceleration?",o:["36 m/s²","0.25 m/s²","9 m/s²","4 m/s²"],c:3,s:6},
+    {t:"A car at constant speed has acceleration of...",o:["0 m/s²","1 m/s²","constant","10 m/s²"],c:0,s:6},
+    {t:"A rocket accelerates from 0 to 30 m/s in 6 s. Acceleration?",o:["180 m/s²","0.2 m/s²","36 m/s²","5 m/s²"],c:3,s:6},
+    {t:"Slowing down is called...",o:["acceleration","constant speed","deceleration","stopping"],c:2,s:6},
+    {t:"What is the symbol used for acceleration?",o:["v","d","a","s"],c:2,s:6},
+    {t:"A car goes from 0 to 50 m/s in 10 s. Acceleration?",o:["500 m/s²","60 m/s²","5 m/s²","0.2 m/s²"],c:2,s:6},
+    {t:"A skateboard speeds up from 0 to 6 m/s in 2 s. Acceleration?",o:["12 m/s²","8 m/s²","3 m/s²","4 m/s²"],c:2,s:6},
+    {t:"Acceleration is calculated by dividing...",o:["distance by time","force by mass","velocity by time","mass by time"],c:2,s:6},
+    {t:"From rest to 16 m/s in 4 s. Acceleration?",o:["64 m/s²","12 m/s²","4 m/s²","20 m/s²"],c:2,s:6},
+    {t:"Which has the biggest acceleration?",o:["0 → 10 m/s in 5 s","0 → 20 m/s in 5 s","0 → 10 m/s in 2 s","0 → 4 m/s in 4 s"],c:2,s:6},
+    {t:"A drone reaches 24 m/s after 6 s. Acceleration?",o:["144 m/s²","18 m/s²","4 m/s²","30 m/s²"],c:2,s:6}
+  ],
+  6:[
+    {t:"On a speed-time graph, a horizontal flat line means...",o:["the object is accelerating","constant speed","the object is stopped","deceleration"],c:1,s:8},
+    {t:"On a speed-time graph, a line sloping up means...",o:["constant speed","deceleration","stopped","acceleration"],c:3,s:8},
+    {t:"On a speed-time graph, a line sloping down means...",o:["constant speed","acceleration","deceleration","reversing"],c:2,s:8},
+    {t:"What does the gradient of a speed-time graph represent?",o:["distance","time","speed","acceleration"],c:3,s:8},
+    {t:"A speed-time line flat at y = 0 means the object is...",o:["moving fast","stationary","accelerating","at constant speed"],c:1,s:8},
+    {t:"What is plotted on the y-axis of a speed-time graph?",o:["distance","speed","time","force"],c:1,s:8},
+    {t:"What is plotted on the x-axis of a speed-time graph?",o:["distance","speed","time","mass"],c:2,s:8},
+    {t:"The area under a speed-time graph represents...",o:["acceleration","force","time","distance travelled"],c:3,s:8},
+    {t:"A horizontal line at speed = 15 m/s means the object...",o:["accelerates at 15 m/s²","moves 15 m","moves at 15 m/s constantly","stops at 15 s"],c:2,s:8},
+    {t:"Object A speeds up at 3 m/s², Object B at 5 m/s². On an s-t graph, who has the steeper line?",o:["A","B","Same","Neither"],c:1,s:8},
+    {t:"A steeper upward slope on an s-t graph means...",o:["smaller acceleration","greater acceleration","constant speed","slower speed"],c:1,s:8},
+    {t:"A line sloping steeply down on an s-t graph shows...",o:["fast acceleration","fast deceleration","constant speed","stationary"],c:1,s:8},
+    {t:"A bus' s-t graph is flat then slopes down to 0. The bus...",o:["speeds up then is stationary","is at constant speed then decelerates to stop","accelerates then stops suddenly","reverses"],c:1,s:8},
+    {t:"On a speed-time graph, the line starts at 0 and slopes up. The object...",o:["was already moving","starts at rest and speeds up","slows down","moves back"],c:1,s:8},
+    {t:"An object with acceleration = 0 has an s-t graph that is...",o:["sloping up","sloping down","horizontal flat line","V-shaped"],c:2,s:8},
+    {t:"Two objects: A's s-t line is shallower than B's. A's acceleration is...",o:["greater than B","equal to B","less than B","zero"],c:2,s:8}
+  ],
+  7:[
+    {t:"A force is a...",o:["mass","push or pull","speed","direction"],c:1,s:9},
+    {t:"What is the unit for force?",o:["metres","kilograms","seconds","newtons"],c:3,s:9},
+    {t:"What is the symbol for newtons?",o:["n","Nw","N","nm"],c:2,s:9},
+    {t:"Weight is the force of ___ pulling on an object.",o:["wind","friction","gravity","magnetism"],c:2,s:10},
+    {t:"The upward force on a plane wing is called...",o:["thrust","lift","drag","friction"],c:1,s:10},
+    {t:"The forward force from an engine is called...",o:["lift","weight","thrust","support"],c:2,s:10},
+    {t:"The force that resists motion between surfaces is...",o:["lift","gravity","thrust","friction"],c:3,s:10},
+    {t:"The upward force from a surface on an object is called...",o:["thrust","support (normal force)","lift","drag"],c:1,s:10},
+    {t:"When forces on an object are equal and opposite, they are...",o:["unbalanced","balanced","accelerating","resultant"],c:1,s:11},
+    {t:"Balanced forces cause an object to...",o:["accelerate","speed up","stay still or move at constant speed","change direction"],c:2,s:11},
+    {t:"Unbalanced forces cause an object to...",o:["stay still","accelerate (change speed/direction)","never move","stop instantly"],c:1,s:11},
+    {t:"The single force that replaces all forces is called the...",o:["balanced force","push force","resultant force","reaction force"],c:2,s:11},
+    {t:"A box: gravity pulls down 50 N, floor pushes up 50 N. Forces are...",o:["balanced","unbalanced","zero","accelerating"],c:0,s:11},
+    {t:"Car: 200 N forward, 50 N friction back. Resultant force?",o:["250 N forward","250 N back","150 N forward","150 N back"],c:2,s:11},
+    {t:"Forces are drawn on diagrams as...",o:["dots","squares","arrows (vectors)","circles"],c:2,s:10},
+    {t:"What happens when an unbalanced force acts on a moving car?",o:["it stays at constant speed","it accelerates","it stops instantly","its mass changes"],c:1,s:11},
+    {t:"A book at rest on a table has...",o:["only gravity acting on it","no forces","balanced forces (weight down, support up)","unbalanced forces"],c:2,s:11}
+  ],
+  8:[
+    {t:"In F = ma, what does 'F' stand for?",o:["friction","force","fraction","fall"],c:1,s:12},
+    {t:"In F = ma, what does 'm' stand for?",o:["motion","mass","minutes","metres"],c:1,s:12},
+    {t:"In F = ma, what does 'a' stand for?",o:["area","amount","acceleration","angle"],c:2,s:12},
+    {t:"A 2 kg object accelerates at 5 m/s². Force?",o:["2.5 N","7 N","3 N","10 N"],c:3,s:12},
+    {t:"A 10 kg object has a 50 N force on it. Acceleration?",o:["500 m/s²","60 m/s²","0.2 m/s²","5 m/s²"],c:3,s:12},
+    {t:"A 100 N force accelerates a mass at 4 m/s². Mass?",o:["400 kg","96 kg","25 kg","104 kg"],c:2,s:12},
+    {t:"5 kg mass, 20 m/s² acceleration. Force?",o:["4 N","25 N","15 N","100 N"],c:3,s:12},
+    {t:"3 kg mass, 6 N force. Acceleration?",o:["18 m/s²","0.5 m/s²","9 m/s²","2 m/s²"],c:3,s:12},
+    {t:"A 40 N force on an 8 kg mass. Acceleration?",o:["320 m/s²","48 m/s²","32 m/s²","5 m/s²"],c:3,s:12},
+    {t:"12 N force, 4 m/s² acceleration. Mass?",o:["48 kg","8 kg","3 kg","16 kg"],c:2,s:12},
+    {t:"A 4 kg ball pushed with 12 N. Acceleration?",o:["48 m/s²","8 m/s²","16 m/s²","3 m/s²"],c:3,s:12},
+    {t:"200 N pushes a 50 kg trolley. Acceleration?",o:["250 m/s²","150 m/s²","4 m/s²","10000 m/s²"],c:2,s:12},
+    {t:"2 kg accelerating at 8 m/s². Force?",o:["4 N","10 N","6 N","16 N"],c:3,s:12},
+    {t:"75 N force, 15 m/s² acceleration. Mass?",o:["1125 kg","60 kg","90 kg","5 kg"],c:3,s:12},
+    {t:"Doubling the force on the same mass means...",o:["acceleration stays the same","acceleration doubles","acceleration halves","mass doubles"],c:1,s:12},
+    {t:"A 6 N force acts on a 2 kg object. Acceleration?",o:["12 m/s²","8 m/s²","4 m/s²","3 m/s²"],c:3,s:12},
+    {t:"F = ma is also known as...",o:["Newton's 1st law","Newton's 2nd law","Newton's 3rd law","Hooke's law"],c:1,s:12}
+  ],
+  9:[
+    {t:"Mass is measured in...",o:["newtons (N)","metres (m)","kilograms (kg)","seconds (s)"],c:2,s:14},
+    {t:"Weight is measured in...",o:["kilograms (kg)","metres (m)","seconds (s)","newtons (N)"],c:3,s:14},
+    {t:"Mass measures how much ___ is in an object.",o:["gravity","matter","weight","force"],c:1,s:14},
+    {t:"Weight is caused by...",o:["air resistance","friction","gravity pulling down","magnetism"],c:2,s:14},
+    {t:"An astronaut on the Moon vs Earth has...",o:["different mass, same weight","same mass, different weight","both the same","both different"],c:1,s:15},
+    {t:"Why does an astronaut weigh less on the Moon?",o:["the Moon has no atmosphere","the Moon's gravity is weaker","the astronaut loses mass","it is colder there"],c:1,s:15},
+    {t:"Friction is HELPFUL when...",o:["machines wear out","brakes stop a car","engines get hot","tyres get bald"],c:1,s:13},
+    {t:"Friction is UNHELPFUL when...",o:["walking on the ground","gripping a pencil","engine parts wear and lose energy","using brakes"],c:2,s:13},
+    {t:"An example of helpful friction is...",o:["a car skidding on ice","shoes gripping the ground","an engine getting too hot","a worn-out tyre"],c:1,s:13},
+    {t:"Friction can be reduced by...",o:["adding more weight","using rougher surfaces","using oil (lubrication)","increasing speed"],c:2,s:13},
+    {t:"On Earth, gravity pulls with about how many newtons per kg?",o:["1 N/kg","100 N/kg","0.1 N/kg","10 N/kg"],c:3,s:15},
+    {t:"A 5 kg object on Earth weighs approximately...",o:["5 N","0.5 N","500 N","50 N"],c:3,s:15},
+    {t:"A 10 kg backpack on Earth weighs about...",o:["1 N","10 N","100 N","1000 N"],c:2,s:15},
+    {t:"Your mass on the Moon compared to Earth is...",o:["smaller","bigger","exactly the same","zero"],c:2,s:15},
+    {t:"In space far from any planet, an object's weight is...",o:["the same as on Earth","much greater","zero","cannot be measured"],c:2,s:15},
+    {t:"Which is a vector quantity (has direction)?",o:["mass","time","temperature","weight"],c:3,s:14},
+    {t:"Which would have helpful friction in everyday life?",o:["a clock spring","bicycle brake pads","a smooth water slide","an oily floor"],c:1,s:13}
+  ]
+};
+
+const TOTAL_SOLO_Q = 10; // 10 random questions per solo game
+
+// ══ HELPERS ═══════════════════════════════════════════════════════════════
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function shuffle(a){
+  const b=[...a];
+  for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}
+  return b;
+}
+function fb(txt,good){
+  const el=document.getElementById('fb');
+  el.textContent=txt; el.className=''; void el.offsetWidth;
+  el.className=good?'good':'bad';
+}
+
+// ══ SOLO STATE ════════════════════════════════════════════════════════════
+let S={level:1,name:'',qs:[],qi:0,total:TOTAL_SOLO_Q,correct:0,order:[],timerID:null,locked:false,unlocked:Array(9).fill(false)};
+S.unlocked[0]=true;
+
+function loadUnlocks(){
+  try{
+    const u=JSON.parse(localStorage.getItem('prU')||'null');
+    if(u && Array.isArray(u)){
+      S.unlocked = Array(9).fill(false).map((_,i) => i < u.length ? !!u[i] : false);
+      S.unlocked[0]=true;
+    }
+  } catch(e){}
+}
+function saveUnlocks(){localStorage.setItem('prU',JSON.stringify(S.unlocked));}
+
+function buildLvGrid(containerId, currentLevel, onPick){
+  const grid = document.getElementById(containerId);
+  grid.innerHTML = LEVELS.map(L => {
+    const ok = S.unlocked[L.n-1];
+    const sel = L.n === currentLevel;
+    return `<div class="lv-card ${sel?'sel':''} ${!ok?'locked':''}" data-lv="${L.n}">
+      <div class="lv-emoji">${L.emoji}</div>
+      <div class="lv-num-small">LEVEL ${L.n}</div>
+      <div class="lv-name">${L.name}</div>
+      <div class="lv-slo">${L.slo}</div>
+      ${!ok?'<div class="lv-lock">🔒</div>':''}
+    </div>`;
+  }).join('');
+  grid.querySelectorAll('.lv-card').forEach(card => {
+    card.onclick = () => {
+      const n = parseInt(card.dataset.lv);
+      if (!S.unlocked[n-1]) return;
+      onPick(n);
+      grid.querySelectorAll('.lv-card').forEach(c => c.classList.remove('sel'));
+      card.classList.add('sel');
+    };
+  });
+}
+
+function soloPickLevel(n){ S.level = n; }
+
+function startSolo(){
+  // If we came from multiplayer, drop the socket and reset mode so answer() routes locally
+  M.mode='solo';
+  if(socket){try{socket.disconnect();}catch(e){} socket=null;}
+  S.name=document.getElementById('solo-name').value.trim()||'Racer';
+  // Fresh random 10 from the larger bank each game → variety on replays
+  S.qs=shuffle([...Q[S.level]]).slice(0,S.total);
+  S.qi=0;S.correct=0;S.locked=false;
+  buildTracks([{name:S.name,car:CARS[0],color:COLORS[0]}],S.total);
+  document.getElementById('g-lv').textContent='Level '+S.level;
+  document.getElementById('g-room').style.display='none';
+  document.getElementById('g-race-info').style.display='none';
+  document.getElementById('my-progress').style.display='none';
+  show('screen-game');
+  setTimeout(()=>{moveCar(0,0,S.total);soloNextQ();},60);
+}
+
+function soloNextQ(){
+  clearInterval(S.timerID);
+  if(S.qi>=S.total){soloEnd();return;}
+  const q=S.qs[S.qi];S.locked=false;
+  document.getElementById('g-qc').textContent=`Q ${S.qi+1}/${S.total}`;
+  document.getElementById('g-slo').textContent=SLO_LBL[q.s];
+  document.getElementById('g-q').textContent=q.t;
+  const order=shuffle([0,1,2,3]);S.order=order;
+  const ltrs=['A','B','C','D'];
+  for(let i=0;i<4;i++){
+    const b=document.getElementById('a'+i);
+    b.className='ans-btn';b.disabled=false;
+    b.querySelector('.ans-letter').textContent=ltrs[i];
+    b.querySelector('.ans-text').textContent=q.o[order[i]];
+    b.dataset.ok=(order[i]===q.c)?'1':'0';
+  }
+  S.timer=15;updTimer();
+  S.timerID=setInterval(()=>{S.timer--;updTimer();if(S.timer<=0){clearInterval(S.timerID);soloTimeout();}},1000);
+}
+
+function soloTimeout(){
+  if(S.locked)return;S.locked=true;
+  revealAll();fb('⏰ Time!',false);
+  setTimeout(()=>{S.qi++;soloNextQ();},1700);
+}
+
+function updTimer(){
+  const el=document.getElementById('g-timer');
+  el.textContent='⏱ '+S.timer;
+  el.style.color=S.timer<=5?'#ff4757':'#ff6b35';
+}
+
+function answer(idx){
+  if(M.mode==='multi'){multiAnswer(idx);return;}
+  if(S.locked)return;S.locked=true;clearInterval(S.timerID);
+  const b=document.getElementById('a'+idx);
+  const ok=b.dataset.ok==='1';
+  b.classList.add(ok?'correct':'wrong');
+  revealAll();
+  if(ok){S.correct++;moveCar(0,S.correct,S.total);fb('✅ Correct!',true);}
+  else{fb('❌ Wrong!',false);}
+  setTimeout(()=>{S.qi++;soloNextQ();},1500);
+}
+
+function revealAll(){
+  for(let i=0;i<4;i++){
+    const b=document.getElementById('a'+i);b.disabled=true;
+    if(b.dataset.ok==='1'&&!b.classList.contains('correct')&&!b.classList.contains('wrong'))b.classList.add('correct');
+  }
+}
+
+function soloEnd(){
+  clearInterval(S.timerID);
+  const pct=Math.round(S.correct/S.total*100);
+  let trophy,msg;
+  if(pct>=90){trophy='🏆';msg='PERFECT! Physics master! 🔥';}
+  else if(pct>=70){trophy='🥇';msg=pct+'% — Awesome! Level unlocked!';}
+  else if(pct>=50){trophy='🥈';msg=pct+'% — Good effort! Try again.';}
+  else{trophy='🚗';msg=pct+"% — Keep practising, you've got this!";}
+  document.getElementById('r-trophy').textContent=trophy;
+  document.getElementById('r-label').textContent='Race Complete!';
+  document.getElementById('r-name').textContent=S.name;
+  document.getElementById('r-msg').textContent=msg;
+  document.getElementById('leaderboard').innerHTML=`
+    <div class="lb-row r1"><div class="lb-medal">🥇</div><div class="lb-car">${CARS[0]}</div>
+    <div class="lb-name">${S.name}</div>
+    <div style="text-align:right"><div class="lb-score" style="color:${COLORS[0]}">${S.correct}/${S.total}</div><div class="lb-pct">${pct}%</div></div></div>`;
+  const ul=document.getElementById('unlock-msg');ul.style.display='none';
+  if(pct>=70 && S.level<9 && !S.unlocked[S.level]){
+    S.unlocked[S.level]=true; saveUnlocks();
+    const nextLvl = LEVELS[S.level];
+    ul.textContent='🔓 Level '+(S.level+1)+' Unlocked: '+nextLvl.name+'!';
+    ul.style.display='block';
+  }
+  document.getElementById('r-btns').innerHTML=`
+    <button class="btn btn-orange" onclick="startSolo()">Play Again</button>
+    <button class="btn btn-teal" onclick="show('screen-solo-setup')">Change Level</button>
+    <button class="btn btn-ghost" onclick="show('screen-home')">Home</button>`;
+  show('screen-results');
+  if(pct>=70)setTimeout(confetti,350);
+}
+
+// ══ TRACKS / CARS ════════════════════════════════════════════════════════
+function buildTracks(players,target){
+  const area=document.getElementById('race-area');area.innerHTML='';
+  const h=players.length<=3?36:players.length<=4?30:25;
+  const fs=players.length<=3?22:players.length<=4?17:14;
+  players.forEach((p,i)=>{
+    const row=document.createElement('div');row.className='p-row';row.id='prow'+i;
+    row.style.marginBottom=players.length>4?'3px':'5px';
+    row.innerHTML=`
+      <div class="p-tag" id="ptag${i}" style="color:${p.color}">${p.car} ${p.name}</div>
+      <div class="track-bar" id="tb${i}" style="height:${h}px">
+        <div class="t-dashes"></div><div class="t-start"></div><div class="t-finish"></div>
+        <div class="trail" id="tr${i}" style="background:linear-gradient(90deg,transparent,${p.color}70)"></div>
+        <div class="car-el" id="car${i}" style="left:3px;font-size:${fs}px">${p.car}</div>
+      </div>
+      <div class="score-tag" id="sc${i}">0/${target}</div>`;
+    area.appendChild(row);
+  });
+}
+
+function moveCar(idx,correct,target){
+  const tb=document.getElementById('tb'+idx),car=document.getElementById('car'+idx);
+  const tr=document.getElementById('tr'+idx),sc=document.getElementById('sc'+idx);
+  if(!tb||!car)return;
+  const tw=tb.offsetWidth,fs=parseFloat(getComputedStyle(car).fontSize)||20;
+  const usable=tw-fs-14-3;
+  const x=3+((correct/target)*usable);
+  car.style.left=Math.max(3,x)+'px';
+  if(tr)tr.style.width=Math.max(0,x-3)+'px';
+  if(sc)sc.textContent=correct+'/'+target;
+  if(correct>0){car.classList.remove('bounce');void car.offsetWidth;car.classList.add('bounce');}
+}
+
+// ══ MULTIPLAYER ═══════════════════════════════════════════════════════════
+const SOCKET_OK=typeof io!=='undefined';
+let socket=null;
+let M={mode:'solo',isHost:false,roomCode:'',players:[],myId:'',target:10,myCorrect:0,lastAns:-1};
+let lobbyLevel=1;
+
+function goMulti(){
+  if(!SOCKET_OK){
+    alert('Online Multiplayer needs the server running.\n\nYour teacher needs to:\n1. Double-click START-SERVER.bat\n2. Share the URL shown with students\n\nStudents then open that URL in their browser.');
+    return;
+  }
+  show('screen-mp-join');
+}
+
+function initSocket(){
+  if(socket)return;
+  socket=io({autoConnect:false});
+
+  socket.on('room-ready',({code,players,isHost})=>{
+    M.roomCode=code;M.isHost=isHost;M.players=players;M.myId=socket.id;
+    buildLobby(players,isHost,code);show('screen-mp-lobby');hideErr();
+  });
+  socket.on('lobby-update',({players,host})=>{
+    M.players=players;M.isHost=(socket.id===host);
+    buildLobby(players,M.isHost,M.roomCode);
+  });
+  socket.on('room-error',msg=>showErr(msg));
+
+  socket.on('game-started',({target,level})=>{
+    M.mode='multi';M.target=target||10;M.myCorrect=0;
+    buildTracks(M.players,M.target);
+    document.getElementById('g-lv').textContent='Level '+level;
+    document.getElementById('g-room').textContent=M.roomCode;
+    document.getElementById('g-room').style.display='inline';
+    document.getElementById('g-race-info').style.display='inline';
+    document.getElementById('g-race-info').textContent=`First to ${M.target} correct wins!`;
+    document.getElementById('g-qc').textContent='';
+    const myP=document.getElementById('my-progress');myP.style.display='block';
+    const me=M.players.find(p=>p.id===socket.id);
+    if(me)document.getElementById('mp-bar-fill').style.background=me.color;
+    updateMyProgress(0,M.target);
+    M.players.forEach((_,i)=>moveCar(i,0,M.target));
+    show('screen-game');
+  });
+
+  socket.on('your-question',({text,options,slo,timeLimit,progress,target})=>{
+    if(target) M.target = target;
+    M.myCorrect=progress||0;
+    updateMyProgress(M.myCorrect,M.target);
+    showQuestion(text,options,slo,timeLimit||15);
+  });
+
+  socket.on('answer-feedback',({correct,correctIdx})=>{
+    const b=document.getElementById('a'+M.lastAns);
+    if(b)b.classList.add(correct?'correct':'wrong');
+    const cb=document.getElementById('a'+correctIdx);
+    if(cb&&!cb.classList.contains('correct')&&!cb.classList.contains('wrong'))cb.classList.add('correct');
+    fb(correct?'✅ Correct!':'❌ Wrong!',correct);
+  });
+
+  socket.on('scores',({players})=>{
+    M.players=players;
+    players.forEach((p,i)=>moveCar(i,p.correct,M.target));
+  });
+
+  socket.on('time-up',()=>{
+    clearInterval(S.timerID);
+    for(let i=0;i<4;i++)document.getElementById('a'+i).disabled=true;
+    fb('⏰ Time!',false);
+  });
+
+  socket.on('game-over',({players,winnerId})=>{
+    clearInterval(S.timerID);
+    showMultiResults(players,winnerId);
+  });
+
+  socket.on('disconnect',()=>{
+    if(M.mode==='multi'){M.mode='solo';alert('Lost connection to the server.');show('screen-home');}
+  });
+}
+
+function connectThen(fn){
+  initSocket();
+  if(socket.connected){fn();}
+  else{socket.connect();socket.once('connect',()=>{M.myId=socket.id;fn();});}
+}
+
+function createRoom(){
+  const name=document.getElementById('mp-name').value.trim();
+  if(!name){showErr('Please enter your name!');return;}
+  hideErr();
+  connectThen(()=>socket.emit('create-room',{name}));
+}
+function joinRoom(){
+  const name=document.getElementById('mp-name').value.trim();
+  const code=document.getElementById('mp-code').value.trim().toUpperCase();
+  if(!name){showErr('Please enter your name!');return;}
+  if(code.length!==4){showErr('Room code must be 4 characters.');return;}
+  hideErr();
+  connectThen(()=>socket.emit('join-room',{name,code}));
+}
+
+function buildLobby(players,isHost,code){
+  document.getElementById('lobby-code').textContent=code;
+  document.getElementById('lobby-players').innerHTML=players.map(p=>`
+    <div class="lobby-player">
+      <div class="lp-car">${p.car}</div>
+      <div class="lp-name" style="color:${p.color}">${p.name}</div>
+      ${socket&&p.id===socket.id?'<div class="lp-badge">You</div>':''}
+    </div>`).join('');
+  document.getElementById('host-controls').style.display=isHost?'block':'none';
+  document.getElementById('guest-waiting').style.display=isHost?'none':'block';
+  if(isHost) buildLvGrid('lobby-lv-grid', lobbyLevel, n => { lobbyLevel = n; });
+}
+
+function startMultiGame(){if(socket)socket.emit('start-game',{level:lobbyLevel});}
+function leaveRoom(){if(socket){socket.disconnect();socket=null;}M.mode='solo';show('screen-home');}
+
+function multiAnswer(idx){
+  if(M.lastAns!==-1)return;
+  M.lastAns=idx;
+  for(let i=0;i<4;i++)document.getElementById('a'+i).disabled=true;
+  clearInterval(S.timerID);
+  socket.emit('answer',{displayIdx:idx});
+}
+
+function showQuestion(text,options,slo,timeLimit){
+  M.lastAns=-1;
+  document.getElementById('g-slo').textContent=SLO_LBL[slo]||'';
+  document.getElementById('g-q').textContent=text;
+  const ltrs=['A','B','C','D'];
+  for(let i=0;i<4;i++){
+    const b=document.getElementById('a'+i);
+    b.className='ans-btn';b.disabled=false;
+    b.querySelector('.ans-letter').textContent=ltrs[i];
+    b.querySelector('.ans-text').textContent=options[i];
+    delete b.dataset.ok;
+  }
+  S.timer=timeLimit;updTimer();
+  clearInterval(S.timerID);
+  S.timerID=setInterval(()=>{S.timer--;updTimer();if(S.timer<=0)clearInterval(S.timerID);},1000);
+}
+
+function updateMyProgress(correct,target){
+  const t = target || 10;
+  const pct=Math.round((correct/t)*100);
+  document.getElementById('mp-bar-fill').style.width=pct+'%';
+  document.getElementById('mp-bar-label').textContent=`Your progress: ${correct} / ${t} correct`;
+}
+
+function showMultiResults(players,winnerId){
+  const sorted=[...players].sort((a,b)=>b.correct-a.correct);
+  const winner=sorted[0];
+  document.getElementById('r-trophy').textContent='🏆';
+  document.getElementById('r-label').textContent='Winner!';
+  document.getElementById('r-name').textContent=winner.name;
+  document.getElementById('r-msg').textContent=winner.name+' crossed the finish line first! 🔥';
+  document.getElementById('unlock-msg').style.display='none';
+  document.getElementById('leaderboard').innerHTML=sorted.map((p,i)=>`
+    <div class="lb-row r${i+1}">
+      <div class="lb-medal">${MEDALS[i]||''}</div>
+      <div class="lb-car">${p.car}</div>
+      <div class="lb-name" style="color:${p.color}">${p.name}${p.id===socket.id?' (You)':''}</div>
+      <div style="text-align:right"><div class="lb-score" style="color:${p.color}">${p.correct}/${M.target}</div></div>
+    </div>`).join('');
+  const btns=document.getElementById('r-btns');
+  if(M.isHost){
+    btns.innerHTML=`
+      <button class="btn btn-orange" onclick="hostReplay()">Play Again &#127937;</button>
+      <button class="btn btn-ghost" onclick="leaveRoom()">End &amp; Exit</button>`;
+  } else {
+    btns.innerHTML=`<button class="btn btn-ghost" onclick="leaveRoom()">Exit to Home</button>`;
+  }
+  show('screen-results');
+  setTimeout(confetti,350);
+}
+
+function hostReplay(){if(socket)socket.emit('play-again',{level:lobbyLevel});}
+
+function showErr(m){const e=document.getElementById('mp-error');e.textContent=m;e.style.display='block';}
+function hideErr(){const e=document.getElementById('mp-error');e.style.display='none';e.textContent='';}
+
+// ══ CONFETTI ══════════════════════════════════════════════════════════════
+function confetti(){
+  const cv=document.getElementById('cc'),cx=cv.getContext('2d');
+  cv.width=innerWidth;cv.height=innerHeight;
+  const cols=['#ff6b35','#ffd700','#4ecdc4','#ff4757','#2ed573','#a29bfe','#fff'];
+  const bits=Array.from({length:120},()=>({
+    x:Math.random()*cv.width,y:-15,w:6+Math.random()*8,h:4+Math.random()*5,
+    color:cols[Math.floor(Math.random()*cols.length)],
+    vy:2+Math.random()*4,vx:(Math.random()-.5)*2,rot:Math.random()*Math.PI*2,spin:(Math.random()-.5)*.2
+  }));
+  (function draw(){
+    cx.clearRect(0,0,cv.width,cv.height);let alive=false;
+    for(const b of bits){
+      if(b.y<cv.height+20){alive=true;cx.save();cx.translate(b.x,b.y);cx.rotate(b.rot);cx.fillStyle=b.color;cx.fillRect(-b.w/2,-b.h/2,b.w,b.h);cx.restore();b.y+=b.vy;b.x+=b.vx;b.rot+=b.spin;}
+    }
+    if(alive)requestAnimationFrame(draw);
+  })();
+}
+
+// ══ INIT ══════════════════════════════════════════════════════════════════
+loadUnlocks();
+// Build the solo setup grid + re-build it whenever the screen reopens (in case of new unlocks)
+const _origShow = show;
+show = function(id) {
+  _origShow(id);
+  if (id === 'screen-solo-setup') buildLvGrid('solo-lv-grid', S.level, soloPickLevel);
+};
+buildLvGrid('solo-lv-grid', S.level, soloPickLevel);
+
+if(!SOCKET_OK){
+  document.getElementById('btn-multi').style.opacity='0.5';
+  document.getElementById('btn-multi').title='Start the server first (START-SERVER.bat)';
+}
+</script>
+</body>
+</html>
